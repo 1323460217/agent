@@ -5,7 +5,6 @@
 产出: 生成一份 Markdown 格式的市场分析报告，并将其存入向量数据库。
 """
 
-from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
 from langchain_core.output_parsers import StrOutputParser
@@ -13,9 +12,7 @@ from langchain_core.output_parsers import StrOutputParser
 from src.utils.load_prompt import load_prompt
 from src.tools.search import get_search_tool
 from src.graph.state import AgentState
-
-#加载环境变量
-load_dotenv()
+from src.knowledge_base.vector_store import add_report_to_db
 
 
 
@@ -35,7 +32,7 @@ def run_analyst(state: AgentState) -> dict:
 
     #2.初始化llm并绑定工具，同时使用tool_cho强制使用工具
     llm = ChatOpenAI(
-        model="gpt-4o",
+        model="gpt-4o-mini",
         temperature=0
     )
     llm_with_tools = llm.bind_tools([search_tool])
@@ -48,7 +45,7 @@ def run_analyst(state: AgentState) -> dict:
     # 它将prompt的输出传递给LLM，LLM调用工具，然后我们将工具的输出再传回给LLM进行总结
     def call_tool(ai_message): # 将参数名改为 ai_message 更清晰
         """
-        解析AI助手的消息，并调用其请求的工具。
+        解析AI助手的消息,并调用其请求的工具。
         """
         # 从AIMessage对象中提取工具调用列表
         tool_calls = ai_message.tool_calls
@@ -65,7 +62,7 @@ def run_analyst(state: AgentState) -> dict:
         print(f"---LLM wants to call tool: {tool_name} with args: {tool_args}---")
     
         # 查找并调用工具
-        if tool_name == 'TavilySearchResults':
+        if tool_name == 'TavilySearch':
             return search_tool.invoke(tool_args)
     
         return f"Tool '{tool_name}' not found."
@@ -88,6 +85,8 @@ def run_analyst(state: AgentState) -> dict:
         "search_results":str(search_results)
     })
     
+    add_report_to_db(final_report, collection_name="marketing_reports", task=task)
+
     print("---Market Analyst Finished---")
 
     return {"analysis_report": final_report}
